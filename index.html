@@ -123,6 +123,10 @@
   .rate button.on{color:var(--gold)}
 
   .done-box{text-align:center;padding:20px}
+
+  /* share card */
+  .share-prev{background:#fff;border:2px solid #d6c7f2;border-radius:14px;padding:12px;text-align:center}
+  .share-prev img{max-width:100%;max-height:620px;border-radius:10px;box-shadow:0 2px 10px rgba(60,40,120,.15);display:none}
   .note{font-size:13px;color:var(--muted);text-align:center;margin-top:24px}
 </style>
 </head>
@@ -280,6 +284,24 @@
     <div class="q" style="margin-bottom:0"><label>다음에 더 넣고 싶은 건?</label><textarea data-k="next" rows="2"></textarea></div>
   </div>
 
+  <div class="panel purple" id="sharePanel">
+    <h3>📸 패들릿에 올리기</h3>
+    <p class="lead" style="margin-bottom:10px">오늘 한 활동이 한 장의 카드로 정리돼요. 이미지로 저장해서 패들릿에 올려요!</p>
+    <div class="missing" id="shareWarn" style="margin-bottom:6px"></div>
+    <div class="share-prev"><img id="cardImg" alt="내 활동 카드 미리보기"><div id="cardWait" style="color:var(--muted);padding:30px 0">카드 만드는 중...</div></div>
+    <div class="copyrow">
+      <button class="btn" id="saveCard">🖼️ 이미지로 저장하기</button>
+      <button class="btn ghost" id="copySummary">📝 글로 복사하기</button>
+      <span class="toast" id="t_share"></span>
+    </div>
+    <ol style="margin:12px 0 0;padding-left:22px;font-size:14.5px">
+      <li><b>🖼️ 이미지로 저장하기</b>를 누르면 <b>다운로드</b> 폴더에 그림 파일이 저장돼요.</li>
+      <li>패들릿에서 <b>+</b> 버튼을 누르고, 제목에 <b>내 이름</b>을 써요.</li>
+      <li><b>📎 첨부</b>를 눌러 저장한 그림 파일을 올리고 <b>게시</b>해요.</li>
+      <li>(선택) <b>📝 글로 복사하기</b>를 누르고 패들릿 글 칸에 붙여넣기(Ctrl + V) 해도 좋아요.</li>
+    </ol>
+  </div>
+
   <div class="panel done-box">
     <h2 style="font-size:26px">수고했어요, 꼬마 게임 개발자! 🎉</h2>
   </div>
@@ -305,6 +327,7 @@
     saveTimer = setTimeout(()=>{
       try { localStorage.setItem(KEY, JSON.stringify(S)); flash('✓ 저장됨'); }
       catch(e){ flash(''); }
+      if (S.step===4) schedulePreview();
     }, 300);
   }
   function flash(t){ const el=document.getElementById('saved'); el.textContent=t; clearTimeout(flash.t); flash.t=setTimeout(()=>el.textContent='',1500); }
@@ -326,6 +349,7 @@
     [...nav.children].forEach((b,j)=>{ b.classList.toggle('on', j===i); b.classList.toggle('done', j<i); });
     S.step=i; save(); window.scrollTo({top:0,behavior:'smooth'});
     if(i===0) sizePad();
+    if(i===4) schedulePreview();
   }
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
 
@@ -485,6 +509,152 @@
     });
   }
   drawFriends();
+
+  /* share card (for Padlet) */
+  const val = k => (S[k]||'').trim();
+  function filledFixes(){ return S.fixes.filter(f=>(f.p||'').trim()||(f.r||'').trim()); }
+  function filledUps(){ return S.ups.map((u,i)=>({...u,lv:i+2})).filter(u=>(u.t||'').trim()); }
+
+  function wrap(g,t,maxW){
+    const out=[];
+    String(t).split('\n').forEach(p=>{
+      let line='';
+      for(const ch of p){
+        const test=line+ch;
+        if(g.measureText(test).width>maxW && line){
+          const sp=line.lastIndexOf(' ');
+          if(sp>0 && ch!==' '){ out.push(line.slice(0,sp)); line=line.slice(sp+1)+ch; }
+          else { out.push(line); line=ch===' '?'':ch; }
+        } else line=test;
+      }
+      out.push(line);
+    });
+    return out;
+  }
+  function para(g,t,x,y,w,font,color,lh,dry){
+    g.font=font; const ls=wrap(g,t,w);
+    if(!dry){ g.fillStyle=color; ls.forEach((l,i)=>g.fillText(l,x,y+i*lh)); }
+    return y+ls.length*lh;
+  }
+  function rrect(g,x,y,w,h,r,fill,stroke){
+    g.beginPath(); g.roundRect(x,y,w,h,r);
+    if(fill){ g.fillStyle=fill; g.fill(); }
+    if(stroke){ g.lineWidth=4; g.strokeStyle=stroke; g.stroke(); }
+  }
+  function loadImg(src){ return new Promise(res=>{ if(!src) return res(null); const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+  function hasInk(im){
+    const t=document.createElement('canvas'); t.width=120; t.height=60; const tg=t.getContext('2d');
+    tg.drawImage(im,0,0,120,60); const d=tg.getImageData(0,0,120,60).data;
+    for(let i=3;i<d.length;i+=4) if(d[i]>10) return true; return false;
+  }
+
+  async function makeCard(){
+    try{ await Promise.all(['40px Jua','700 28px "Noto Sans KR"','400 28px "Noto Sans KR"'].map(f=>document.fonts.load(f))); }catch(e){}
+    const W=1080, P=56, IW=W-P*2, INK='#2b2a33', MUTED='#6b6878';
+    const c=document.createElement('canvas'); c.width=W; c.height=6000;
+    const g=c.getContext('2d'); g.textBaseline='top';
+    g.fillStyle='#f3f1fa'; g.fillRect(0,0,W,c.height);
+
+    // header
+    const hdr = dry => {
+      let y=44;
+      y=para(g,'🎮 나만의 게임 만들기',P,y,IW,'30px Jua','rgba(255,255,255,.85)',40,dry)+8;
+      y=para(g,val('title')||'(제목 없음)',P,y,IW,'68px Jua','#fff',82,dry)+10;
+      y=para(g,'만든 사람 · '+(val('name')||'(이름 없음)'),P,y,IW,'700 32px "Noto Sans KR"','#fff',44,dry);
+      return y+40;
+    };
+    const hh=hdr(true); g.fillStyle='#8a63d2'; g.fillRect(0,0,W,hh); hdr(false);
+    let y=hh+32;
+
+    // drawing
+    const im=await loadImg(S.drawing);
+    if(im && hasInk(im)){
+      const maxH=520; let w=IW-24, h=w*im.height/im.width;
+      if(h>maxH){ h=maxH; w=h*im.width/im.height; }
+      rrect(g,P,y,IW,h+24,22,'#fff','#d9d5e8');
+      g.drawImage(im,P+(IW-w)/2,y+12,w,h);
+      y+=h+24+24;
+    }
+
+    // who / where / what chips
+    const chips=[['누가','who','#fdeceb','#f0a7a3','#e2554f'],['어디서','where','#e8f5ee','#9fd1b5','#3f9b6d'],['무엇을','what','#fdf4dd','#e8c46a','#b8860b']].filter(ch=>val(ch[1]));
+    if(chips.length){
+      const gap=18, cw=(IW-gap*(chips.length-1))/chips.length;
+      const chipBody=(ch,x,dry)=>{ let yy=y+18; yy=para(g,ch[0],x+20,yy,cw-40,'26px Jua',ch[4],34,dry)+4; return para(g,val(ch[1]),x+20,yy,cw-40,'700 28px "Noto Sans KR"',INK,38,dry)+20; };
+      const ch_h=Math.max(...chips.map((ch,i)=>chipBody(ch,P+i*(cw+gap),true)))-y;
+      chips.forEach((ch,i)=>{ const x=P+i*(cw+gap); rrect(g,x,y,cw,ch_h,20,ch[2],ch[3]); chipBody(ch,x,false); });
+      y+=ch_h+24;
+    }
+
+    // text sections
+    function section(title,items,bg,border){
+      items=items.filter(it=>it && (it[1]||'').trim()); if(!items.length) return;
+      const body=dry=>{
+        let yy=y+24; yy=para(g,title,P+28,yy,IW-56,'36px Jua',INK,46,dry)+8;
+        items.forEach(([lab,txt])=>{
+          if(lab) yy=para(g,lab,P+28,yy,IW-56,'700 24px "Noto Sans KR"',MUTED,34,dry);
+          yy=para(g,txt,P+28,yy,IW-56,'400 28px "Noto Sans KR"',INK,42,dry)+12;
+        });
+        return yy+12;
+      };
+      const h=body(true)-y; rrect(g,P,y,IW,h,22,bg,border); body(false); y+=h+24;
+    }
+    section('🚀 게임 방법',[[null,val('core')],['조작',val('control')],['점수',val('score')],['끝',val('end')]],'#e9f0fb','#c3d4f0');
+    section('🛠️ 플레이하고 고친 점', filledFixes().map((f,i)=>[ (i+1)+'번'+(f.ox==='o'?' · ✅ 고쳐졌어요':f.ox==='x'?' · ❌ 아직이에요':''), [(f.p||'').trim()&&'🐞 '+f.p.trim(), (f.r||'').trim()&&'🛠️ '+f.r.trim()].filter(Boolean).join('\n') ]),'#fff','#d9d5e8');
+    section('⬆️ 업데이트', filledUps().map(u=>[null,(u.done?'✅ ':'⬜ ')+u.lv+'탄: '+u.t.trim()]),'#fdeceb','#f3c3c0');
+    section('🤔 AI와 대화하며 배운 점',[[null,val('think')]],'#fff','#d9d5e8');
+    section('🏆 나의 게임 개발 소감',[['가장 자랑하고 싶은 점',val('proud')],['다음에 더 넣고 싶은 것',val('next')]],'#e8f5ee','#bfe0cd');
+
+    const d=new Date();
+    y=para(g,d.getFullYear()+'. '+(d.getMonth()+1)+'. '+d.getDate()+'.',P,y+4,IW,'400 22px "Noto Sans KR"',MUTED,30,false)+36;
+
+    const out=document.createElement('canvas'); out.width=W; out.height=y;
+    out.getContext('2d').drawImage(c,0,0);
+    return out;
+  }
+
+  let previewTimer, lastCard=null;
+  function schedulePreview(){ clearTimeout(previewTimer); previewTimer=setTimeout(renderPreview,400); }
+  async function renderPreview(){
+    const need=[]; if(!val('name')) need.push('맨 위 「내 이름」'); if(!val('title')) need.push('1단계 「게임 제목」');
+    document.getElementById('shareWarn').textContent = need.length ? '⚠️ 먼저 써 주세요: '+need.join(', ') : '';
+    try{
+      lastCard=await makeCard();
+      const img=document.getElementById('cardImg'); img.src=lastCard.toDataURL('image/png'); img.style.display='inline-block';
+      document.getElementById('cardWait').style.display='none';
+    }catch(e){ document.getElementById('cardWait').textContent='카드를 만들지 못했어요. 새로고침 해 주세요.'; }
+  }
+  function shareToast(t){ const el=document.getElementById('t_share'); el.textContent=t; clearTimeout(shareToast.t); shareToast.t=setTimeout(()=>el.textContent='',3000); }
+
+  document.getElementById('saveCard').onclick=async()=>{
+    const card=await makeCard();
+    const fname=('게임활동지_'+(val('name')||'이름없음')+'_'+(val('title')||'제목없음')).replace(/[\\/:*?"<>|\n]/g,'').slice(0,80)+'.png';
+    card.toBlob(blob=>{
+      if(!blob){ shareToast('저장이 안 됐어요. 다시 눌러 주세요'); return; }
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fname;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+      shareToast('✓ 다운로드 폴더에 저장됐어요!');
+    },'image/png');
+  };
+
+  function summaryText(){
+    const L=[];
+    L.push('🎮 '+(val('title')||'(제목 없음)'));
+    L.push('만든 사람: '+(val('name')||'(이름 없음)'));
+    const wh=[['누가','who'],['어디서','where'],['무엇을','what']].filter(x=>val(x[1])).map(x=>x[0]+': '+val(x[1]));
+    if(wh.length) L.push('', ...wh);
+    const how=[['게임 방법','core'],['조작','control'],['점수','score'],['끝','end']].filter(x=>val(x[1])).map(x=>x[0]+': '+val(x[1]));
+    if(how.length) L.push('', '🚀 게임 방법', ...how);
+    const fx=filledFixes(); if(fx.length){ L.push('','🛠️ 고친 점'); fx.forEach((f,i)=>L.push((i+1)+'. '+[(f.p||'').trim(),(f.r||'').trim()].filter(Boolean).join(' → ')+(f.ox==='o'?' ✅':f.ox==='x'?' ❌':''))); }
+    const up=filledUps(); if(up.length){ L.push('','⬆️ 업데이트'); up.forEach(u=>L.push(u.lv+'탄: '+u.t.trim()+(u.done?' ✅':''))); }
+    if(val('think')) L.push('','🤔 AI와 대화하며 배운 점', val('think'));
+    if(val('proud')||val('next')){ L.push('','🏆 소감'); if(val('proud')) L.push('자랑하고 싶은 점: '+val('proud')); if(val('next')) L.push('다음에 넣고 싶은 것: '+val('next')); }
+    return L.join('\n');
+  }
+  document.getElementById('copySummary').onclick=async()=>{
+    const ok=await copy(summaryText());
+    shareToast(ok?'✓ 복사됐어요! 패들릿 글 칸에 Ctrl+V 하세요':'복사가 안 됐어요. 다시 눌러 주세요');
+  };
 
   go(S.step||0);
   requestAnimationFrame(sizePad);
