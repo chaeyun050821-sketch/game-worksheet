@@ -106,9 +106,6 @@
   .ideas button{border:2px solid #f0a7a3;background:#fff;border-radius:999px;padding:4px 12px;font-size:14px}
 
   /* test */
-  .chances{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .star{width:44px;height:44px;border-radius:50%;border:3px solid var(--gold);background:#fff;font-family:"Jua",sans-serif;font-size:18px;color:var(--gold)}
-  .star.used{background:var(--gold);color:#fff}
   .fix{background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
   .fix .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   .fix .num{font-family:"Jua",sans-serif;font-size:18px;background:var(--sky);color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center}
@@ -234,8 +231,7 @@
   <p class="lead">AI가 만든 게임은 처음부터 완벽하지 않아요. 게임 검사관이 되어 직접 해 보고, 이상한 점을 <b>구체적으로</b> 고쳐 달라고 해요.</p>
 
   <div class="panel gold">
-    <div class="chances"><b>⭐ 고치기 찬스</b> <span style="font-size:14px;color:var(--muted)">(한 번 쓸 때마다 눌러요)</span><span id="stars"></span></div>
-    <div style="font-size:14px;margin-top:8px">🔎 이런 걸 찾아봐요: 점수가 안 올라가요 · 주인공이 화면 밖으로 나가요 · 너무 빠르거나 느려요 · 버튼이 안 눌려요 · 내가 말한 거랑 달라요</div>
+    <div style="font-size:14px">🔎 이런 걸 찾아봐요: 점수가 안 올라가요 · 주인공이 화면 밖으로 나가요 · 너무 빠르거나 느려요 · 버튼이 안 눌려요 · 내가 말한 거랑 달라요</div>
   </div>
 
   <div class="panel" style="background:#fffdf5">
@@ -302,7 +298,6 @@
   S.fixes = S.fixes || Array.from({length:5},()=>({p:'',r:'',ox:''}));
   S.ups = S.ups || Array.from({length:6},()=>({t:'',done:false}));
   S.friends = S.friends || Array.from({length:3},()=>({n:'',g:'',i:'',r:0}));
-  S.stars = S.stars || [false,false,false,false,false];
 
   let saveTimer;
   function save(){
@@ -428,13 +423,6 @@
   }
   document.getElementById('copyPrompt').onclick=()=>copy(promptEl.value, document.getElementById('t_prompt'));
 
-  /* stars */
-  const starsEl=document.getElementById('stars');
-  function drawStars(){
-    starsEl.innerHTML=''; starsEl.className='chances';
-    S.stars.forEach((u,i)=>{ const b=document.createElement('button'); b.className='star'+(u?' used':''); b.textContent=u?'★':(i+1); b.onclick=()=>{S.stars[i]=!S.stars[i]; save(); drawStars();}; starsEl.appendChild(b); });
-  }
-  drawStars();
 
   /* fixes */
   const fixesEl=document.getElementById('fixes');
