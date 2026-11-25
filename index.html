@@ -54,6 +54,8 @@
   .panel.gold{background:var(--soft-gold);border-color:#f0dca3}
   .panel.sky{background:var(--soft-sky);border-color:#c3d4f0}
   .panel.purple{background:var(--soft-purple);border-color:#d6c7f2}
+  .panel.important{background:#fff;border:3px solid var(--red);box-shadow:0 4px 14px rgba(226,85,79,.18)}
+  .panel.important .badge{display:inline-block;background:var(--red);color:#fff;border-radius:999px;padding:2px 12px;font-size:17px;margin-right:8px}
   .panel h3{font-size:20px;margin-bottom:8px}
   .q{margin-bottom:12px}
   .q label{display:block;font-weight:700;margin-bottom:2px}
@@ -124,14 +126,23 @@
 
   .done-box{text-align:center;padding:20px}
 
-  /* share card */
-  .share-prev{background:#fff;border:2px solid #d6c7f2;border-radius:14px;padding:12px;text-align:center}
-  .share-prev img{max-width:100%;max-height:620px;border-radius:10px;box-shadow:0 2px 10px rgba(60,40,120,.15);display:none}
+  /* read-only view of a shared worksheet */
+  .viewbar{display:none;background:var(--ink);color:#fff;padding:10px 16px;text-align:center}
+  .viewbar a{color:#ffe08a;margin-left:10px;white-space:nowrap}
+  body.view .viewbar{display:block}
+  body.view .step{display:block;margin-bottom:34px;animation:none}
+  body.view :is(nav.steps,.guide,.navbtns,.lead,.hint,.note,.copyrow,.missing,#tools,#pad,#ups>.btn,.up .mini.cp,#sharePanel,.done-box,.unused,#saved){display:none}
+  body.view header{position:static}
+  body.view textarea{resize:none;overflow:hidden;min-height:0}
+  body.view button{cursor:default}
+  #viewDraw{display:block;width:100%;border-radius:12px}
+
   .note{font-size:13px;color:var(--muted);text-align:center;margin-top:24px}
 </style>
 </head>
 <body>
 
+<div class="viewbar" id="viewbar"></div>
 <header>
   <div class="head-in">
     <div class="logo">🎮 나만의 게임 만들기</div>
@@ -171,7 +182,7 @@
       <div class="hint">예: 떡볶이를 모아서 고향으로 돌아가려고 해요</div><input type="text" data-k="what"></div>
   </div>
 
-  <div class="panel gold">
+  <div class="panel gold guide">
     <h3>🃏 아이디어가 안 떠오르면? 아이디어 뽑기!</h3>
     <div class="slots" id="slots">
       <div class="slot who"><div class="k">주인공</div><div class="v" id="c_who">?</div><button class="re" data-re="who">다시 뽑기</button></div>
@@ -216,7 +227,7 @@
     <div class="missing" id="missing"></div>
   </div>
 
-  <div class="panel purple">
+  <div class="panel purple guide">
     <h3>🖥️ Canva에서 이렇게 해요</h3>
     <ol style="margin:0;padding-left:22px">
       <li>Canva에 들어가서 <b>Canva AI</b>를 눌러요.</li>
@@ -234,11 +245,11 @@
   <div class="title"><h2>3단계 · 플레이하고 고치기</h2></div>
   <p class="lead">AI가 만든 게임은 처음부터 완벽하지 않아요. 게임 검사관이 되어 직접 해 보고, 이상한 점을 <b>구체적으로</b> 고쳐 달라고 해요.</p>
 
-  <div class="panel gold">
+  <div class="panel gold guide">
     <div style="font-size:14px">🔎 이런 걸 찾아봐요: 점수가 안 올라가요 · 주인공이 화면 밖으로 나가요 · 너무 빠르거나 느려요 · 버튼이 안 눌려요 · 내가 말한 거랑 달라요</div>
   </div>
 
-  <div class="panel" style="background:#fffdf5">
+  <div class="panel guide" style="background:#fffdf5">
     <b>예시</b>
     <div style="font-size:14.5px;margin-top:4px">🐞 문제: 떡볶이가 너무 빨리 떨어져서 못 받아요<br>🛠️ 주문: 떡볶이 떨어지는 속도를 지금의 절반으로 줄여 줘</div>
   </div>
@@ -258,15 +269,29 @@
   <div class="title"><h2>4단계 · 업데이트하기</h2></div>
   <p class="lead">1탄이 잘 되면 넣고 싶은 아이디어를 <b>한 번에 하나씩</b> 추가해요. 한꺼번에 많이 시키면 게임이 망가질 수 있어요!</p>
 
-  <div class="panel red">
+  <div class="panel red guide">
     <h3>💡 아이디어 주머니 (누르면 빈칸에 들어가요)</h3>
     <div class="ideas" id="ideas"></div>
   </div>
 
   <div class="panel">
     <h3>⬆️ 내 업데이트 목록</h3>
-    <div style="font-size:13.5px;color:var(--muted);margin-bottom:10px">예: 외계인이 위에서 내려와서 닿으면 목숨이 1개 줄어들게 해 줘</div>
+    <div class="guide" style="font-size:13.5px;color:var(--muted);margin-bottom:10px">예: 외계인이 위에서 내려와서 닿으면 목숨이 1개 줄어들게 해 줘</div>
     <div id="ups"></div>
+  </div>
+
+  <div class="panel important guide" id="linkPanel">
+    <h3><span class="badge">⭐ 중요!</span>🔗 내 게임 링크를 패들릿에 올리기</h3>
+    <p class="lead" style="margin-bottom:8px">친구들이 내 게임을 해 볼 수 있게, 캔바에서 만든 게임의 링크를 패들릿에 올려요!</p>
+    <ol style="margin:0;padding-left:22px">
+      <li>캔바에서 내 게임을 열고 오른쪽 위 <b>「게시」</b>를 눌러 게임을 게시해요.</li>
+      <li><b>「웹사이트 URL」</b> 주소 옆의 <b>복사 버튼(⧉)</b>을 눌러요.</li>
+      <li>새 탭 주소창에 붙여넣기(<b>Ctrl + V</b>) 해서 <b>내 게임이 잘 열리는지</b> 확인해요. ✅</li>
+      <li>패들릿에 들어가서 <b>+</b> 버튼을 눌러요.</li>
+      <li>제목에 <b>내 이름과 게임 제목</b>을 쓰고, <b>🔗 링크</b>에 복사한 주소를 붙여넣어요.</li>
+      <li><b>게시</b>를 누르면 끝! 🎉</li>
+    </ol>
+    <div style="font-size:14px;color:var(--muted);margin-top:8px">🔄 게시한 뒤에 게임을 또 고쳤다면 <b>「변경 사항 게시」</b>를 꼭 눌러요. 그래야 친구들에게도 고친 게임이 보여요.<br>⚠️ 링크가 안 만들어지거나 안 열리면 선생님께 말해요.</div>
   </div>
 
   <div class="navbtns"><button class="btn ghost" data-go="2">← 이전</button><button class="btn" data-go="4">다음: 친구 게임 체험 →</button></div>
@@ -275,7 +300,18 @@
 <!-- STEP 5 -->
 <section class="step" data-step="4">
   <div class="title"><h2>5단계 · 친구 게임 체험하기</h2></div>
-  <p class="lead">친구의 게임을 해 보고, 재밌었던 점과 바꾸면 좋을 점을 남겨요. 친구 기분이 좋아지게 써 주기! 😊</p>
+  <p class="lead">패들릿에 들어가서 친구들이 올린 게임을 해 보고, 재밌었던 점과 바꾸면 좋을 점을 남겨요. 친구 기분이 좋아지게 써 주기! 😊</p>
+
+  <div class="panel sky guide">
+    <h3>🎮 이렇게 체험해요</h3>
+    <ol style="margin:0;padding-left:22px">
+      <li>패들릿에 들어가서 친구가 올린 <b>게임 링크</b>를 눌러요.</li>
+      <li>친구 게임을 직접 플레이해요.</li>
+      <li>아래 칸에 게임 제목과 친구 이름을 쓰고, <b>별점</b>과 <b>소감</b>을 남겨요.</li>
+      <li>다른 친구 게임도 해 봐요. <b>3명</b>까지 쓸 수 있어요!</li>
+    </ol>
+  </div>
+
   <div id="friends"></div>
 
   <div class="panel green">
@@ -284,22 +320,22 @@
     <div class="q" style="margin-bottom:0"><label>다음에 더 넣고 싶은 건?</label><textarea data-k="next" rows="2"></textarea></div>
   </div>
 
-  <div class="panel purple" id="sharePanel">
-    <h3>📸 패들릿에 올리기</h3>
-    <p class="lead" style="margin-bottom:10px">오늘 한 활동이 한 장의 카드로 정리돼요. 이미지로 저장해서 패들릿에 올려요!</p>
+  <div class="panel important" id="sharePanel">
+    <h3><span class="badge">⭐ 중요!</span>📒 내 활동지를 패들릿에 올리기</h3>
+    <p class="lead" style="margin-bottom:8px">1단계부터 5단계까지 내가 쓴 내용과 그림이 <b>모두 담긴 링크</b>예요. 누르면 누구나 내 활동지를 볼 수 있어요. (고칠 수는 없어요)</p>
     <div class="missing" id="shareWarn" style="margin-bottom:6px"></div>
-    <div class="share-prev"><img id="cardImg" alt="내 활동 카드 미리보기"><div id="cardWait" style="color:var(--muted);padding:30px 0">카드 만드는 중...</div></div>
+    <ol style="margin:0 0 12px;padding-left:22px">
+      <li><b>다 쓴 다음에</b> 아래 <b>「내 활동지 링크 복사하기」</b>를 눌러요.</li>
+      <li>패들릿에서 <b>+</b> 버튼을 누르고, 제목에 <b>내 이름</b>을 써요.</li>
+      <li><b>🔗 링크</b>에 붙여넣기(<b>Ctrl + V</b>) 하고 <b>게시</b>를 눌러요.</li>
+    </ol>
     <div class="copyrow">
-      <button class="btn" id="saveCard">🖼️ 이미지로 저장하기</button>
-      <button class="btn ghost" id="copySummary">📝 글로 복사하기</button>
+      <button class="btn" id="copyLink">🔗 내 활동지 링크 복사하기</button>
+      <a class="btn ghost" id="openLink" target="_blank" rel="noopener" style="text-decoration:none">👀 미리 보기</a>
+      <button class="btn ghost" id="saveCard">🖼️ 이미지로 저장하기</button>
       <span class="toast" id="t_share"></span>
     </div>
-    <ol style="margin:12px 0 0;padding-left:22px;font-size:14.5px">
-      <li><b>🖼️ 이미지로 저장하기</b>를 누르면 <b>다운로드</b> 폴더에 그림 파일이 저장돼요.</li>
-      <li>패들릿에서 <b>+</b> 버튼을 누르고, 제목에 <b>내 이름</b>을 써요.</li>
-      <li><b>📎 첨부</b>를 눌러 저장한 그림 파일을 올리고 <b>게시</b>해요.</li>
-      <li>(선택) <b>📝 글로 복사하기</b>를 누르고 패들릿 글 칸에 붙여넣기(Ctrl + V) 해도 좋아요.</li>
-    </ol>
+    <div style="font-size:14px;color:var(--muted);margin-top:8px">🔄 링크를 복사한 뒤에 내용을 고쳤다면 <b>다시 복사해서</b> 올려요.<br>⚠️ 링크가 안 올라가면 「이미지로 저장하기」를 눌러 그림 파일을 올려요.</div>
   </div>
 
   <div class="panel done-box">
@@ -313,16 +349,57 @@
 </main>
 
 <script>
-(function(){
+(async function(){
   const KEY = 'gameWorksheet_v2';
   let S = {};
-  try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) { S = {}; }
+  const VIEW = location.hash.startsWith('#v1.');   // opened from a shared link: read-only
+  let viewProblem = '';
+  window.addEventListener('hashchange', ()=>location.reload());
+
+  /* ---- shared link: the whole worksheet is packed into the part after # ---- */
+  const FIELDS = ['name','title','who','where','what','core','control','score','end','think','proud','next'];
+  const PEN = ['#2b2a33','#e2554f','#f28c38','#f2b73a','#3f9b6d','#4a7fd6','#8a63d2','#e874b0','#8b5a3c'].map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));   // same as the pen colors
+  const b64url = t => t.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const b64 = u8 => { let t=''; u8.forEach(x=>t+=String.fromCharCode(x)); return b64url(btoa(t)); };
+  const unb64 = t => Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')), x=>x.charCodeAt(0));
+  const pipe = async (u8,stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+  async function unpack(hash){
+    const [,mode,body,draw=''] = hash.slice(1).split('.');
+    let u8 = unb64(body); if(mode==='z') u8 = await pipe(u8,new DecompressionStream('deflate'));
+    const o = JSON.parse(new TextDecoder().decode(u8));
+    const str = x => typeof x==='string' ? x : '', arr = x => Array.isArray(x) ? x.filter(Array.isArray) : [];
+    const r = {};
+    FIELDS.forEach((k,i)=>r[k]=str((o.k||[])[i]));
+    if(str(o.p)){ r.prompt=o.p; r.promptEdited=true; }
+    r.fixes=arr(o.f).map(a=>({p:str(a[0]),r:str(a[1]),ox:a[2]==='o'||a[2]==='x'?a[2]:''}));
+    r.ups=arr(o.u).map(a=>({t:str(a[0]),done:!!a[1]}));
+    r.friends=arr(o.g).map(a=>({n:str(a[0]),g:str(a[1]),i:str(a[2]),r:Math.min(5,Math.max(0,a[3]|0))}));
+    if(o.n){
+      try{
+        const [len,w,h]=o.n.map(x=>x|0);
+        if(draw.length!==len || w<1 || h<1 || w>1000 || h>2000) throw 0;
+        const px=await pipe(unb64(draw),new DecompressionStream('deflate-raw'));
+        if(px.length!==w*h) throw 0;
+        const c=document.createElement('canvas'); c.width=w; c.height=h;
+        const g=c.getContext('2d'), im=g.createImageData(w,h);
+        px.forEach((n,i)=>{ const q=PEN[n-1]; if(q) im.data.set([...q,255],i*4); });
+        g.putImageData(im,0,0); r.drawing=c.toDataURL('image/png');
+      }catch(e){ viewProblem='링크가 중간에 잘려서 그림이 빠졌어요.'; }
+    }
+    return r;
+  }
+  if (VIEW) {
+    try { S = await unpack(location.hash); } catch(e) { S = {}; viewProblem='링크가 잘못됐거나 중간에 잘렸어요. 링크를 다시 복사해서 올려 주세요.'; }
+  } else {
+    try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) { S = {}; }
+  }
   S.fixes = S.fixes || Array.from({length:5},()=>({p:'',r:'',ox:''}));
   S.ups = S.ups || Array.from({length:6},()=>({t:'',done:false}));
   S.friends = S.friends || Array.from({length:3},()=>({n:'',g:'',i:'',r:0}));
 
   let saveTimer;
   function save(){
+    if (VIEW) return;   // never touch the visitor's own worksheet
     clearTimeout(saveTimer);
     saveTimer = setTimeout(()=>{
       try { localStorage.setItem(KEY, JSON.stringify(S)); flash('✓ 저장됨'); }
@@ -383,7 +460,7 @@
   function dot(p){ setStyle(p.d); ctx.beginPath(); ctx.arc(p.x,p.y,ctx.lineWidth/2,0,Math.PI*2); ctx.fill(); }
   function line(a,b){ setStyle(b.d); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
   function storePad(){ try{ S.drawing = pad.toDataURL('image/png'); save(); }catch(e){} }
-  window.addEventListener('resize', ()=>{ storePad(); pad.width=0; sizePad(); });
+  window.addEventListener('resize', sizePad);
 
   /* idea cards */
   const DECK = {
@@ -605,6 +682,8 @@
     section('🤔 AI와 대화하며 배운 점',[[null,val('think')]],'#fff','#d9d5e8');
     section('🏆 나의 게임 개발 소감',[['가장 자랑하고 싶은 점',val('proud')],['다음에 더 넣고 싶은 것',val('next')]],'#e8f5ee','#bfe0cd');
 
+    section('🎮 친구 게임 체험', S.friends.filter(f=>[f.n,f.g,f.i].some(t=>(t||'').trim())||f.r).map(f=>[((f.n||'').trim()||'친구 게임')+(f.r?'  '+'★'.repeat(f.r)+'☆'.repeat(5-f.r):''), [(f.g||'').trim()&&'😆 '+f.g.trim(), (f.i||'').trim()&&'💡 '+f.i.trim()].filter(Boolean).join('\n')||'-']),'#fff','#d9d5e8');
+
     const d=new Date();
     y=para(g,d.getFullYear()+'. '+(d.getMonth()+1)+'. '+d.getDate()+'.',P,y+4,IW,'400 22px "Noto Sans KR"',MUTED,30,false)+36;
 
@@ -613,16 +692,42 @@
     return out;
   }
 
-  let previewTimer, lastCard=null;
-  function schedulePreview(){ clearTimeout(previewTimer); previewTimer=setTimeout(renderPreview,400); }
-  async function renderPreview(){
+  async function drawingForLink(){   // pen drawing -> one color number per dot, then compressed
+    if(!window.CompressionStream) return null;
+    const im=await loadImg(S.drawing); if(!im || !im.width || !hasInk(im)) return null;
+    let best=null;
+    for(const w of [560,480,400,320,240]){
+      const h=Math.max(1,Math.round(w*im.height/im.width));
+      const c=document.createElement('canvas'); c.width=w; c.height=h;
+      const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(im,0,0,w,h);
+      const d=g.getImageData(0,0,w,h).data, px=new Uint8Array(w*h);
+      for(let i=0;i<px.length;i++){
+        if(d[4*i+3]<110) continue;
+        let m=1e9; PEN.forEach((q,n)=>{ const e=(d[4*i]-q[0])**2+(d[4*i+1]-q[1])**2+(d[4*i+2]-q[2])**2; if(e<m){ m=e; px[i]=n+1; } });
+      }
+      best={w,h,data:b64(await pipe(px,new CompressionStream('deflate-raw')))};
+      if(best.data.length<=4000) break;
+    }
+    return best;
+  }
+  async function makeLink(){
+    const d=await drawingForLink(), o={k:FIELDS.map(val)};
+    if(S.promptEdited && S.prompt) o.p=S.prompt;
+    const trimEnd=(a,empty)=>{ while(a.length && empty(a[a.length-1])) a.pop(); return a; };
+    o.f=trimEnd(S.fixes.map(f=>[f.p||'',f.r||'',f.ox||'']),a=>!a.join('').trim());
+    o.u=trimEnd(S.ups.map(u=>[u.t||'',u.done?1:0]),a=>!a[0].trim());
+    o.g=trimEnd(S.friends.map(f=>[f.n||'',f.g||'',f.i||'',f.r||0]),a=>!a.slice(0,3).join('').trim()&&!a[3]);
+    if(d) o.n=[d.data.length,d.w,d.h];
+    let u8=new TextEncoder().encode(JSON.stringify(o)), mode='r';
+    if(window.CompressionStream){ u8=await pipe(u8,new CompressionStream('deflate')); mode='z'; }
+    return location.origin+location.pathname+'#v1.'+mode+'.'+b64(u8)+(d?'.'+d.data:'');
+  }
+  let previewTimer;
+  function schedulePreview(){ clearTimeout(previewTimer); previewTimer=setTimeout(refreshShare,400); }
+  async function refreshShare(){
     const need=[]; if(!val('name')) need.push('맨 위 「내 이름」'); if(!val('title')) need.push('1단계 「게임 제목」');
     document.getElementById('shareWarn').textContent = need.length ? '⚠️ 먼저 써 주세요: '+need.join(', ') : '';
-    try{
-      lastCard=await makeCard();
-      const img=document.getElementById('cardImg'); img.src=lastCard.toDataURL('image/png'); img.style.display='inline-block';
-      document.getElementById('cardWait').style.display='none';
-    }catch(e){ document.getElementById('cardWait').textContent='카드를 만들지 못했어요. 새로고침 해 주세요.'; }
+    try{ document.getElementById('openLink').href=await makeLink(); }catch(e){}
   }
   function shareToast(t){ const el=document.getElementById('t_share'); el.textContent=t; clearTimeout(shareToast.t); shareToast.t=setTimeout(()=>el.textContent='',3000); }
 
@@ -637,24 +742,31 @@
     },'image/png');
   };
 
-  function summaryText(){
-    const L=[];
-    L.push('🎮 '+(val('title')||'(제목 없음)'));
-    L.push('만든 사람: '+(val('name')||'(이름 없음)'));
-    const wh=[['누가','who'],['어디서','where'],['무엇을','what']].filter(x=>val(x[1])).map(x=>x[0]+': '+val(x[1]));
-    if(wh.length) L.push('', ...wh);
-    const how=[['게임 방법','core'],['조작','control'],['점수','score'],['끝','end']].filter(x=>val(x[1])).map(x=>x[0]+': '+val(x[1]));
-    if(how.length) L.push('', '🚀 게임 방법', ...how);
-    const fx=filledFixes(); if(fx.length){ L.push('','🛠️ 고친 점'); fx.forEach((f,i)=>L.push((i+1)+'. '+[(f.p||'').trim(),(f.r||'').trim()].filter(Boolean).join(' → ')+(f.ox==='o'?' ✅':f.ox==='x'?' ❌':''))); }
-    const up=filledUps(); if(up.length){ L.push('','⬆️ 업데이트'); up.forEach(u=>L.push(u.lv+'탄: '+u.t.trim()+(u.done?' ✅':''))); }
-    if(val('think')) L.push('','🤔 AI와 대화하며 배운 점', val('think'));
-    if(val('proud')||val('next')){ L.push('','🏆 소감'); if(val('proud')) L.push('자랑하고 싶은 점: '+val('proud')); if(val('next')) L.push('다음에 넣고 싶은 것: '+val('next')); }
-    return L.join('\n');
-  }
-  document.getElementById('copySummary').onclick=async()=>{
-    const ok=await copy(summaryText());
-    shareToast(ok?'✓ 복사됐어요! 패들릿 글 칸에 Ctrl+V 하세요':'복사가 안 됐어요. 다시 눌러 주세요');
+  document.getElementById('copyLink').onclick=async()=>{
+    let ok=false; try{ ok=await copy(await makeLink()); }catch(e){}
+    shareToast(ok?'✓ 복사됐어요! 패들릿에 Ctrl+V 하세요':'복사가 안 됐어요. 다시 눌러 주세요');
   };
+
+  /* read-only view */
+  async function enterView(){
+    document.body.classList.add('view');
+    const who=val('name'), bar=document.getElementById('viewbar');
+    bar.textContent = viewProblem ? '⚠️ '+viewProblem : '👀 '+(who?who+'의 활동지':'친구의 활동지')+'예요. (보기만 할 수 있어요)';
+    const a=document.createElement('a'); a.href=location.pathname+location.search; a.textContent='내 활동지로 가기 →'; bar.appendChild(a);
+    if(who) document.title=who+'의 게임 활동지';
+    const hide=(sel,list,used)=>document.querySelectorAll(sel).forEach((el,i)=>{ if(list[i] && !used(list[i])) el.classList.add('unused'); });
+    hide('#fixes .fix',S.fixes,f=>(f.p+f.r).trim()||f.ox);
+    hide('#ups .up',S.ups,u=>u.t.trim());
+    hide('#friends .friend',S.friends,f=>(f.n+f.g+f.i).trim()||f.r);
+    document.querySelectorAll('main input,main textarea,header input').forEach(el=>{ el.readOnly=true; el.placeholder='(안 썼어요)'; });
+    document.querySelectorAll('main button').forEach(b=>{ b.onclick=null; b.tabIndex=-1; });
+    document.querySelectorAll('#ups .mini.dn:not(.done)').forEach(b=>b.classList.add('unused'));
+    const im=await loadImg(S.drawing), box=document.querySelector('.draw-wrap');
+    if(im){ im.id='viewDraw'; im.alt='내 게임 장면 그림'; box.appendChild(im); } else box.classList.add('unused');
+    const grow=()=>document.querySelectorAll('main textarea').forEach(t=>{ t.style.height='auto'; t.style.height=(t.scrollHeight+4)+'px'; });
+    grow(); if(document.fonts) document.fonts.ready.then(grow); window.addEventListener('resize',grow);
+  }
+  if (VIEW) { await enterView(); return; }
 
   go(S.step||0);
   requestAnimationFrame(sizePad);
