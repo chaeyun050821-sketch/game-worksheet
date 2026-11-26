@@ -40,6 +40,11 @@
   nav.steps button.on{border-color:var(--ink);color:var(--ink)}
   nav.steps button.on .n{background:var(--ink)}
   nav.steps button.done .n{background:var(--green)}
+  nav.steps button:disabled{opacity:.45;cursor:not-allowed}
+  nav.steps button:disabled::after{content:" 🔒"}
+  .btn:disabled{background:#bdb9cc;color:#fff;cursor:not-allowed;transform:none}
+  textarea.need,.mini.need{border-color:var(--red);box-shadow:0 0 0 3px rgba(226,85,79,.18)}
+  .lockmsg{flex:1;align-self:center;text-align:center;font-size:14.5px;font-weight:700;color:var(--red)}
 
   main{max-width:980px;margin:0 auto;padding:18px 16px 60px}
   .step{display:none}
@@ -400,6 +405,7 @@
   let saveTimer;
   function save(){
     if (VIEW) return;   // never touch the visitor's own worksheet
+    try { updateLocks(); } catch(e) {}
     clearTimeout(saveTimer);
     saveTimer = setTimeout(()=>{
       try { localStorage.setItem(KEY, JSON.stringify(S)); flash('✓ 저장됨'); }
@@ -421,7 +427,46 @@
   const names = ['상상하기','1탄 만들기','고치기','업데이트','친구 체험'];
   const nav = document.getElementById('nav');
   names.forEach((n,i)=>{ const b=document.createElement('button'); b.innerHTML='<span class="n">'+(i+1)+'</span>'+n; b.onclick=()=>go(i); nav.appendChild(b); });
+  /* a step opens only when the one before it is done */
+  const has = k => (S[k]||'').trim() !== '';
+  const missing = list => { const m = list.filter(([k])=>!has(k)).map(x=>x[1]); return m.length ? '아직 안 쓴 칸: '+m.join(', ') : ''; };
+  const NEED = [
+    () => missing([['title','게임 제목'],['who','누가'],['where','어디서'],['what','무엇을']]),
+    () => missing([['core','제일 중요한 놀이'],['control','조작'],['score','점수'],['end','끝']]),
+    () => { const n = S.fixes.filter(f=>(f.p||'').trim() && (f.r||'').trim()).length;
+            if (n >= 3) return '';
+            const half = S.fixes.map((f,i)=>{ const p=(f.p||'').trim(), r=(f.r||'').trim();
+              return p && !r ? (i+1)+'번에 ‘주문’' : r && !p ? (i+1)+'번에 ‘문제’' : ''; }).filter(Boolean);
+            return '고치기를 3개 이상 해야 해요 (지금 '+n+'개)' + (half.length ? ' · '+half.join(', ')+'을 써요' : ' · 문제와 주문을 둘 다 써요'); },
+    () => { const n = S.ups.filter(u=>(u.t||'').trim() && u.done).length;
+            if (n >= 3) return '';
+            const undone = S.ups.map((u,i)=>(u.t||'').trim() && !u.done ? (i+2)+'탄' : '').filter(Boolean);
+            return '업데이트를 3개 이상 하고 ‘완료’를 눌러야 해요 (지금 '+n+'개)' + (undone.length ? ' · '+undone.join(', ')+' ‘완료’를 눌러요' : ''); },
+  ];
+  function maxStep(){ let i = 0; while (i < NEED.length && !NEED[i]()) i++; return i; }
+  const fwdBtns = [...document.querySelectorAll('[data-go]')].filter(b => +b.dataset.go > +b.closest('.step').dataset.step);
+  fwdBtns.forEach(b => { const m = document.createElement('span'); m.className = 'lockmsg'; b.before(m); });
+  function updateLocks(){
+    const m = maxStep();
+    [...nav.children].forEach((b,j) => { b.disabled = j > m; });
+    fwdBtns.forEach(b => {
+      const from = +b.closest('.step').dataset.step, why = NEED[from]();
+      b.disabled = !!why;
+      b.previousElementSibling.textContent = why ? '🔒 ' + why : '';
+    });
+    // point at the exact box still missing
+    document.querySelectorAll('#fixes .fix').forEach((d,i) => {
+      const f = S.fixes[i] || {}, p = (f.p||'').trim(), r = (f.r||'').trim();
+      d.querySelector('.p').classList.toggle('need', !p && !!r);
+      d.querySelector('.r').classList.toggle('need', !!p && !r);
+    });
+    document.querySelectorAll('#ups .up').forEach((d,i) => {
+      const u = S.ups[i] || {};
+      d.querySelector('.dn').classList.toggle('need', !!(u.t||'').trim() && !u.done);
+    });
+  }
   function go(i){
+    i = Math.min(i, maxStep());
     document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on', +s.dataset.step===i));
     [...nav.children].forEach((b,j)=>{ b.classList.toggle('on', j===i); b.classList.toggle('done', j<i); });
     S.step=i; save(); window.scrollTo({top:0,behavior:'smooth'});
@@ -543,6 +588,7 @@
       d.querySelector('.cp').onclick=()=>copy(f.r, d.querySelector('.toast'));
       fixesEl.appendChild(d);
     });
+    if (!VIEW) try { updateLocks(); } catch(e) {}
   }
   drawFixes();
 
@@ -564,6 +610,7 @@
     });
     const add=document.createElement('button'); add.className='btn ghost'; add.textContent='+ 칸 더 추가하기'; add.onclick=()=>{S.ups.push({t:'',done:false});save();drawUps();};
     upsEl.appendChild(add);
+    if (!VIEW) try { updateLocks(); } catch(e) {}
   }
   drawUps();
 
